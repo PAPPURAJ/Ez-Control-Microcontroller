@@ -38,11 +38,12 @@
  *  Phone: +8801832755401
  */
 
- #include <ESP8266WiFi.h>
- #include <ESP8266WebServer.h>
- #include <WebSocketsServer.h>
- #include <ArduinoJson.h>
- #include <ESP8266HTTPUpdateServer.h>
+#include <ESP8266WiFi.h>
+#include <ESP8266WebServer.h>
+#include <WebSocketsServer.h>
+#include <ArduinoJson.h>
+#include <ESP8266HTTPUpdateServer.h>
+#include <ESP8266mDNS.h>
  
  // WiFi credentials
  const char* ssid = "IOT";  // Replace with your WiFi name
@@ -126,6 +127,15 @@
      Serial.println(WiFi.subnetMask());
      Serial.print("DNS IP: ");
      Serial.println(WiFi.dnsIP());
+
+    // Start mDNS in WiFi client mode
+    if (MDNS.begin("EzControl")) {
+      Serial.println("mDNS responder started (WiFi client): EzControl.local");
+      MDNS.addService("http", "tcp", 80);
+      MDNS.addService("ws", "tcp", 81);
+    } else {
+      Serial.println("Error setting up mDNS responder in WiFi client mode");
+    }
    } else {
      // WiFi connection failed, start hotspot mode
      isHotspotMode = true;
@@ -145,6 +155,15 @@
      Serial.print("Hotspot IP: ");
      Serial.println(hotspot_ip);
      Serial.println("Connect your phone to this hotspot to control the device.");
+
+    // Start mDNS in hotspot (AP) mode
+    if (MDNS.begin("EzControl", hotspot_ip)) {
+      Serial.println("mDNS responder started (Hotspot): EzControl.local");
+      MDNS.addService("http", "tcp", 80);
+      MDNS.addService("ws", "tcp", 81);
+    } else {
+      Serial.println("Error setting up mDNS responder in Hotspot mode");
+    }
    }
    
    // Setup WebSocket
@@ -177,6 +196,7 @@
  void loop() {
    webSocket.loop();
    server.handleClient();
+  MDNS.update();
    
    // Add any background tasks here if needed
    delay(10);
